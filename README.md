@@ -25,7 +25,7 @@ Geen geheimen of tokens in deze repo. Teams-status komt niet uit een API: de plu
 - Stream Deck-app ≥ 7.1 + device (Module 15 keys = classic 5×3)
 - Microsoft Teams desktop
 - Node.js **24+** op je PATH
-- Eenmalig: macOS-rechten voor **Automatisering** (en zo nodig **Toegankelijkheid**) — zie [Troubleshooting Teams-knoppen](#troubleshooting-teams-knoppen-gele-driehoek)
+- Eenmalig: macOS-rechten — op EHVG/Intune primair **Apparaatbeheer en gegevensopslag** (+ Automatisering); anders Toegankelijkheid — zie [Troubleshooting](#troubleshooting-teams-knoppen-gele-driehoek)
 
 ### 1. Controleren of Node al goed staat
 
@@ -123,7 +123,7 @@ Het bestand `profiles/ehvg.streamDeckProfile` moet **eenmalig op de Mac** geëxp
 
 ## Wat Patrick eenmalig op de Mac moet doen
 
-1. **Rechten:** eerste Teams-knop → macOS kan om Automatisering vragen → toestaan; zo niet (of gele driehoek): zie troubleshooting hieronder.
+1. **Rechten:** Intune-Mac → Privacy → **Apparaatbeheer en gegevensopslag** → Elgato Stream Deck toevoegen; plus Automatisering. Zie troubleshooting.
 2. **Profiel + logo:** layout zetten, page background uit `imgs/page-background/ehvg-logo.png`, exporteren naar `profiles/ehvg.streamDeckProfile` (stappen in `profiles/README.md`).
 3. **Pack opnieuw** (`npm run pack:strict`) en intern verdelen.
 
