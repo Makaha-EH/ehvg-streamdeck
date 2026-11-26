@@ -1,4 +1,4 @@
-import {
+import streamDeck, {
 	action,
 	KeyDownEvent,
 	SingletonAction,
@@ -40,8 +40,9 @@ abstract class TeamsToggleAction extends SingletonAction<TeamsToggleSettings> {
 			await runTeamsHotkey(this.hotkey);
 		} catch (error) {
 			const message = error instanceof Error ? error.message : String(error);
-			ev.action.showAlert();
-			throw new Error(`Teams hotkey ⌘⇧${this.hotkey.toUpperCase()} failed: ${message}`);
+			streamDeck.logger.error(`Teams hotkey ⌘⇧${this.hotkey.toUpperCase()} failed: ${message}`);
+			await ev.action.showAlert();
+			return;
 		}
 
 		await ev.action.setSettings({ ...ev.payload.settings, optimisticState: next });

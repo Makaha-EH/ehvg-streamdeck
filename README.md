@@ -129,74 +129,107 @@ Het bestand `profiles/ehvg.streamDeckProfile` moet **eenmalig op de Mac** geëxp
 
 ## Troubleshooting Teams-knoppen (gele driehoek)
 
-De gele driehoek / uitroepteken op een key is Stream Deck **`showAlert()`**: de AppleScript-hotkey (`osascript` via `run-teams-hotkey`) is mislukt. Succes toont kort een vinkje (`showOk`); de mic/cam/hand-state is alleen **optimistisch** (geen echte Teams-API).
+De gele driehoek kan twee verschillende problemen zijn. Check eerst de logs, daarna rechten.
 
-Typische oorzaken: ontbrekende macOS-rechten, Teams niet geïnstalleerd/niet te activeren, of System Events mag geen toetsen sturen.
+**Loglocaties (Mac):**
 
-### 1. Automatisering (verplicht)
+- Plugin: `~/Library/Application Support/com.elgato.StreamDeck/Plugins/com.ehvg.streamdeck.sdPlugin/logs/`
+- Host: `~/Library/Logs/ElgatoStreamDeck/` (`com.ehvg.streamdeck*.log`, `StreamDeck.log`)
 
-**Sonoma / Sequoia — exact pad:**
+App-pad op deze Mac: **`/Applications/Elgato Stream Deck.app`** (bundle id `com.elgato.StreamDeck`). Plugin-UUID `com.ehvg.streamdeck` is **geen** aparte TCC-app.
 
-1. Open **Systeeminstellingen** (System Settings).
-2. Ga naar **Privacy en beveiliging** → **Automatisering** (Privacy & Security → Automation).
-3. Zoek in de lijst links **Stream Deck** (soms *Elgato Stream Deck*). De plugin-UUID `com.ehvg.streamdeck` verschijnt **niet** als aparte app in deze lijst — TCC hangt aan de Stream Deck-host (bundle id `com.elgato.StreamDeck`), die `osascript` namens de plugin start.
-4. Zet aan wat nodig is om andere apps aan te sturen, met name:
-   - **Systeemgebeurtenissen** / **System Events**
-   - **Microsoft Teams** (of *Microsoft Teams (work or school)*)
-5. Sluit Stream Deck volledig (**Stream Deck** → **Quit Stream Deck** / Cmd+Q) en open opnieuw. Druk opnieuw op een Teams-knop.
+### 0. Plugin crasht / is disabled (SDK)
+
+Als de log steeds dit toont:
+
+```text
+[ERR_NOT_SUPPORTED]: Manifest SDKVersion 3 requires @elgato/streamdeck 2.0 or higher.
+```
+
+dan draait de plugin niet (Stream Deck markeert hem als unstable). Oorzaak: dependency `@elgato/streamdeck` < 2 terwijl `manifest.json` `SDKVersion: 3` heeft.
+
+Fix in de repo-root:
+
+```bash
+npm install          # @elgato/streamdeck ^3.x
+npm run build
+npx streamdeck restart com.ehvg.streamdeck
+```
+
+Of Stream Deck volledig Quitten (Cmd+Q) en opnieuw openen. Controleer daarna dat `com.ehvg.streamdeck` weer in Activity Monitor / Node-processen staat.
+
+### 1. AppleScript-fout → `showAlert()` (rechten)
+
+Als de plugin wél draait: gele driehoek = mislukte `osascript` (Teams activeren + keystroke). Succes = kort vinkje (`showOk`). State is **optimistisch** (geen Teams-API).
+
+Bekende fouten:
+
+| Code / tekst | Betekenis | Fix |
+| --- | --- | --- |
+| **1002** — geen toestemming om toetsaanslagen | Toegankelijkheid ontbreekt voor keystrokes | Zie §2 |
+| **-1743** / not authorized | Automatisering geweigerd | Zie §3 |
+| Teams activate faalt / -1728 op classic id | Verkeerde/oude bundle | Gebruik **`com.microsoft.teams2`** (huidige Teams.app); classic `com.microsoft.teams` is optionele fallback |
+
+Fouttekst wordt nu ook in de plugin-log gezet (`streamDeck.logger.error`).
+
+### 2. Toegankelijkheid (verplicht voor keystroke / error 1002)
+
+**Systeeminstellingen → Privacy en beveiliging → Toegankelijkheid**
+
+Zet **aan** (of voeg toe via **+**):
+
+1. **Elgato Stream Deck** → `/Applications/Elgato Stream Deck.app`
+2. **`osascript`** (als die in de lijst staat of via **+** → `/usr/bin/osascript`)
+
+Daarna Stream Deck **Cmd+Q** → opnieuw openen → Teams-knop testen.
+
+### 3. Automatisering
+
+**Systeeminstellingen → Privacy en beveiliging → Automatisering**
+
+Zoek **Stream Deck** / **Elgato Stream Deck** en zet aan:
+
+- **Systeemgebeurtenissen** / **System Events**
+- **Microsoft Teams**
 
 #### Automatisering-lijst is leeg / Stream Deck ontbreekt
 
-macOS toont hier alleen apps die al eens Apple Events hebben aangevraagd. Lege lijst = nog geen (geldige) TCC-registratie. Doe dit in volgorde:
+macOS toont hier alleen apps die al eens Apple Events hebben aangevraagd. Volgorde:
 
-1. **Toegankelijkheid eerst**  
-   **Systeeminstellingen** → **Privacy en beveiliging** → **Toegankelijkheid** → **Stream Deck** aanzetten (schakelaar aan).  
-   Staat Stream Deck er niet? Klik **+** en voeg toe:  
-   `/Applications/Stream Deck.app`
-
-2. **Teams desktop open** laten (niet alleen browser).
-
-3. **Stream Deck hard herstarten**  
-   Cmd+Q (of Activity Monitor → Stream Deck → Quit). Controleer dat er geen “Stream Deck” meer in Activity Monitor staat. Open Stream Deck opnieuw.
-
-4. **Eerste osascript-trigger**  
-   Druk op een EHVG Teams-knop (Mute/Camera/Hand). Er hoort een macOS-popup te komen (“Stream Deck wil Systeemgebeurtenissen / Microsoft Teams besturen”) → **OK**.  
-   Open daarna opnieuw **Automatisering**: Stream Deck zou links moeten staan met toggles voor System Events / Teams.
-
-5. **Nog steeds leeg? TCC reset (Terminal)** — Stream Deck eerst Quitten, daarna:
+1. Toegankelijkheid eerst (§2) — app-pad: `/Applications/Elgato Stream Deck.app`
+2. Teams desktop open houden
+3. Stream Deck Cmd+Q (check Activity Monitor) → opnieuw openen
+4. EHVG Teams-knop drukken → popup **OK**
+5. Nog leeg? Stream Deck quitten, Terminal:
 
    ```bash
    tccutil reset AppleEvents com.elgato.StreamDeck
    tccutil reset Accessibility com.elgato.StreamDeck
    ```
 
-   Optioneel breder (raakt ook andere apps hun Automatisering-prompts):
+   Daarna Stream Deck openen → knop → popup opnieuw.
 
-   ```bash
-   tccutil reset AppleEvents
-   ```
-
-   Open Stream Deck opnieuw → Teams-knop → popup toestaan → controleer Automatisering-lijst.
-
-6. Werkt Terminal-`osascript` wél maar de key niet: rechten staan dan voor **Terminal**, niet voor Stream Deck — blijf bij stappen 1–5 hierboven.
-
-### 2. Sneltest in Terminal
-
-Teams desktop open laten, daarna:
+### 4. Sneltest in Terminal
 
 ```bash
-# Mag Teams activeren? (kan Automatisering vragen voor Terminal)
+# Teams (nieuw) — op EHVG-Mac: com.microsoft.teams2
 osascript -e 'tell application id "com.microsoft.teams2" to activate'
 
-# Mag System Events de frontmost app lezen?
+# Classic (vaak niet geïnstalleerd → -1728, dat is ok)
+osascript -e 'tell application id "com.microsoft.teams" to activate'
+
+# System Events lezen
 osascript -e 'tell application "System Events" to get name of first application process whose frontmost is true'
+
+# Keystroke (faalt met 1002 zonder Toegankelijkheid voor osascript)
+osascript -e 'tell application "System Events" to keystroke "m" using {command down, shift down}'
 ```
 
-Werkt dit in Terminal maar niet vanaf de Stream Deck-key → rechten ontbreken voor **Stream Deck**, niet voor Terminal. Falen beide met een permission-/(-1743)/not authorized-fout → eerst Automatisering + Toegankelijkheid fixen, dan Stream Deck herstarten.
+Werkt Terminal wél maar de Stream Deck-key niet → rechten voor **Elgato Stream Deck** / diens Node, niet (alleen) Terminal.
 
-### 3. Teams zelf
+### 5. Teams zelf
 
-- Microsoft Teams **desktop** moet geïnstalleerd zijn (bundle `com.microsoft.teams2` of `com.microsoft.teams`).
+- Desktop-app: `/Applications/Microsoft Teams.app` → bundle **`com.microsoft.teams2`**
 - Browser-only Teams werkt niet met deze hotkeys.
 
 ## Structuur
