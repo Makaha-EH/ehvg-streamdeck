@@ -166,24 +166,38 @@ Bekende fouten:
 
 | Code / tekst | Betekenis | Fix |
 | --- | --- | --- |
-| **1002** — geen toestemming om toetsaanslagen | Toegankelijkheid ontbreekt voor keystrokes | Zie §2 |
-| **-1743** / not authorized | Automatisering geweigerd | Zie §3 |
+| **1002** — geen toestemming om toetsaanslagen | Keystroke-rechten ontbreken | **§2 (EHVG/Intune primair)** of §3 Toegankelijkheid |
+| **-1743** / not authorized | Automatisering geweigerd | Zie §4 |
 | Teams activate faalt / -1728 op classic id | Verkeerde/oude bundle | Gebruik **`com.microsoft.teams2`** (huidige Teams.app); classic `com.microsoft.teams` is optionele fallback |
 
 Fouttekst wordt nu ook in de plugin-log gezet (`streamDeck.logger.error`).
 
-### 2. Toegankelijkheid (verplicht voor keystroke / error 1002)
+### 2. Primair op EHVG/Intune-Mac: Apparaatbeheer en gegevensopslag
 
-**Systeeminstellingen → Privacy en beveiliging → Toegankelijkheid**
+Op Intune/DEP-Macs ontbreekt **Privacy → Toegankelijkheid** vaak of is die vergrendeld. Patrick’s werkende workaround:
 
-Zet **aan** (of voeg toe via **+**):
+1. **Systeeminstellingen → Privacy en beveiliging**
+2. Scroll naar **Apparaatbeheer en gegevensopslag** (Engels: *App Management* / soms *App Management & Data Storage*)
+3. Voeg toe via **+** (of zet aan): **Elgato Stream Deck**  
+   Pad: `/Applications/Elgato Stream Deck.app`
+4. Optioneel ook **`osascript`** (`/usr/bin/osascript`) als die in de lijst kan
+5. Stream Deck **Cmd+Q** → opnieuw openen → EHVG Teams-knop testen
+
+Dit is de **primaire EHVG/MDM-route** voor keystrokes wanneer Toegankelijkheid niet zichtbaar is.
+
+### 3. Toegankelijkheid (als die wél zichtbaar is)
+
+**Systeeminstellingen → Privacy en beveiliging** → scroll → **Toegankelijkheid**  
+(of zoekbalk / Spotlight: `Toegankelijkheid` → kies het resultaat onder Privacy).
+
+Zet **aan** (of **+**):
 
 1. **Elgato Stream Deck** → `/Applications/Elgato Stream Deck.app`
-2. **`osascript`** (als die in de lijst staat of via **+** → `/usr/bin/osascript`)
+2. **`osascript`** → `/usr/bin/osascript`
 
-Daarna Stream Deck **Cmd+Q** → opnieuw openen → Teams-knop testen.
+Daarna Stream Deck Quit/open → Teams-knop. Op Intune: als dit item ontbreekt, blijf bij §2.
 
-### 3. Automatisering
+### 4. Automatisering
 
 **Systeeminstellingen → Privacy en beveiliging → Automatisering**
 
@@ -194,12 +208,10 @@ Zoek **Stream Deck** / **Elgato Stream Deck** en zet aan:
 
 #### Automatisering-lijst is leeg / Stream Deck ontbreekt
 
-macOS toont hier alleen apps die al eens Apple Events hebben aangevraagd. Volgorde:
-
-1. Toegankelijkheid eerst (§2) — app-pad: `/Applications/Elgato Stream Deck.app`
+1. Eerst §2 (App Management) of §3 (Toegankelijkheid)
 2. Teams desktop open houden
-3. Stream Deck Cmd+Q (check Activity Monitor) → opnieuw openen
-4. EHVG Teams-knop drukken → popup **OK**
+3. Stream Deck Cmd+Q → opnieuw openen
+4. EHVG Teams-knop → popup **OK**
 5. Nog leeg? Stream Deck quitten, Terminal:
 
    ```bash
@@ -209,7 +221,7 @@ macOS toont hier alleen apps die al eens Apple Events hebben aangevraagd. Volgor
 
    Daarna Stream Deck openen → knop → popup opnieuw.
 
-### 4. Sneltest in Terminal
+### 5. Sneltest in Terminal
 
 ```bash
 # Teams (nieuw) — op EHVG-Mac: com.microsoft.teams2
@@ -221,13 +233,13 @@ osascript -e 'tell application id "com.microsoft.teams" to activate'
 # System Events lezen
 osascript -e 'tell application "System Events" to get name of first application process whose frontmost is true'
 
-# Keystroke (faalt met 1002 zonder Toegankelijkheid voor osascript)
+# Keystroke (faalt met 1002 zonder App Management / Toegankelijkheid)
 osascript -e 'tell application "System Events" to keystroke "m" using {command down, shift down}'
 ```
 
 Werkt Terminal wél maar de Stream Deck-key niet → rechten voor **Elgato Stream Deck** / diens Node, niet (alleen) Terminal.
 
-### 5. Teams zelf
+### 6. Teams zelf
 
 - Desktop-app: `/Applications/Microsoft Teams.app` → bundle **`com.microsoft.teams2`**
 - Browser-only Teams werkt niet met deze hotkeys.
